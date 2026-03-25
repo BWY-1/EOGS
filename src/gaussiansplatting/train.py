@@ -177,6 +177,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
         L_translucentshadows = 0
         sun_altitude_diff = None
         L_accumulated_opacity = 0
+        opacity = gaussians.get_opacity.squeeze()
 
         if iteration > opt.iterstart_L_accumulated_opacity:
             L_accumulated_opacity = (1.0 - accumulated_opacity_render).mean()
@@ -228,7 +229,6 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
 
         # Opacity loss
         if iteration > opt.iterstart_L_opacity:
-            opacity = gaussians.get_opacity.squeeze()
             L_opacity = opacity.sum() / init_number_of_gaussians
 
         if iteration > opt.iterstart_L_erank:
@@ -396,7 +396,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                 color_correction_optimizer.zero_grad(set_to_none = True)
             
             # Pruining
-            transparent_mask = gaussians._opacity.squeeze() < -6.0
+            transparent_mask = gaussians._opacity.squeeze() < opt.prune_opacity_threshold
             if transparent_mask.any():
                 gaussians.prune_points(transparent_mask)
 
