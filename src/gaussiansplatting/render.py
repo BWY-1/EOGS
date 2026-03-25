@@ -31,6 +31,13 @@ import affine
 def render_set(model_path, name, iteration, views, gaussians, pipeline, background, scene_params, resolution):
     # Prepare the output directories
     base_path = os.path.join(model_path, name, "ours_{}".format(iteration))
+    if 'IARPA' in base_path:
+        dataset_resolution = 0.3
+    elif 'JAX' in base_path:
+        dataset_resolution = 0.5
+    else:
+        dataset_resolution = resolution
+        print(f"[WARN] Unknown dataset name in path '{base_path}', using --res={resolution}")
     # for kind in ["renders", "altitude", "sunpov", "sunpovaltitude", "shadowmap", "shaded", "cc", "sunaltitudesampled", "gt"]:
     for kind in [
         "rawrender",
@@ -148,22 +155,15 @@ def render_set(model_path, name, iteration, views, gaussians, pipeline, backgrou
         cloud = cloud * scene_params[1] + scene_params[0]
 
         import numpy as np
-        # TODO: Each dataset has its own meter/pixel resolution
-        if 'IARPA' in base_path:
-            resolution=0.3
-        elif 'JAX' in base_path:
-            resolution=0.5
-        else:
-            raise ValueError('Unknown dataset')
         xmin, xmax = cloud[:, 0].min(), cloud[:, 0].max()
         ymin, ymax = cloud[:, 1].min(), cloud[:, 1].max()
-        xoff = np.floor(xmin / resolution) * resolution
-        xsize = int(1 + np.floor((xmax - xoff) / resolution))
-        yoff = np.ceil(ymax / resolution) * resolution
-        ysize = int(1 - np.floor((ymin - yoff) / resolution))
+        xoff = np.floor(xmin / dataset_resolution) * dataset_resolution
+        xsize = int(1 + np.floor((xmax - xoff) / dataset_resolution))
+        yoff = np.ceil(ymax / dataset_resolution) * dataset_resolution
+        ysize = int(1 - np.floor((ymin - yoff) / dataset_resolution))
 
         # run plyflatten
-        dsm = plyflatten(cloud, xoff, yoff, resolution, xsize, ysize, radius=1, sigma=float("inf"))
+        dsm = plyflatten(cloud, xoff, yoff, dataset_resolution, xsize, ysize, radius=1, sigma=float("inf"))
         crs = rasterio_crs(crs_proj("{}{}".format(scene_params[2], scene_params[3]), crs_type="UTM"))
 
         profile = {}
@@ -174,7 +174,7 @@ def render_set(model_path, name, iteration, views, gaussians, pipeline, backgrou
         profile["driver"] = "GTiff"
         profile["nodata"] = float("nan")
         profile["crs"] = crs
-        profile["transform"] = affine.Affine(resolution, 0.0, xoff, 0.0, -resolution, yoff)
+        profile["transform"] = affine.Affine(dataset_resolution, 0.0, xoff, 0.0, -dataset_resolution, yoff)
         with rasterio.open(os.path.join(base_path, "dsm", name), "w", **profile) as f:
             f.write(dsm[:, :, 0], 1)
 

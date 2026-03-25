@@ -54,6 +54,9 @@ class ModelParams(ParamGroup):
         self._white_background = False
         self.data_device = "cuda"
         self.eval = False
+        self.init_opacity = 0.01
+        self.init_scale_multiplier = 1.0
+        self.init_scale_floor = 0.0
         super().__init__(parser, "Loading Parameters", sentinel)
 
     def extract(self, args):
@@ -118,6 +121,7 @@ class OptimizationParams(ParamGroup):
 
         # other hyperparameters
         self.virtual_camera_extent = 0.01
+        self.prune_opacity_threshold = -6.0
 
         super().__init__(parser, "Optimization Parameters")
 
@@ -142,4 +146,3 @@ def get_combined_args(parser : ArgumentParser):
         if v is not None:
             merged_dict[k] = v
     return Namespace(**merged_dict)
-

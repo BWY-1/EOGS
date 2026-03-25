@@ -343,7 +343,7 @@ def readAffineSceneInfo(path, images, eval):
     train_cam_infos[0].is_reference_camera = True
 
     ply_path = os.path.join(path, "points3d.ply")
-    if True: #not os.path.exists(ply_path):
+    if not os.path.exists(ply_path):
         # In the to_affine.py script we normalized the scene so that:
         # - it is strictly inside [-1,1]^3
         # - it is euclidean (as ECEF) and it unit of measures are meters/metadata['model']['scale']
@@ -383,11 +383,17 @@ def readAffineSceneInfo(path, images, eval):
 
         print(rgb)
         storePly(ply_path, xyz, rgb)
+    else:
+        print(f"Found existing point cloud at {ply_path}, skipping random initialization.")
     try:
         pcd = fetchPly(ply_path)
     except Exception:
         pcd = None
 
+    if pcd is None or pcd.points is None or len(pcd.points) == 0:
+        raise RuntimeError(f"Could not load a valid point cloud from {ply_path}")
+
+    xyz = pcd.points
     radius = np.linalg.norm(xyz - xyz.mean(axis=0), axis=1)
     radius = np.max(radius)*2
 

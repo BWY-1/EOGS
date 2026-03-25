@@ -67,6 +67,38 @@ python scripts/dataset_creation/to_affine.py --scene_name IARPA_002
 python scripts/dataset_creation/to_affine.py --scene_name IARPA_003
 ```
 
+If you want to initialize training from an external sparse point cloud (e.g. SatelliteSfM), convert it to the normalized affine world frame and save it as `data/affine_models/{SCENE}/points3d.ply`:
+```bash
+python scripts/dataset_creation/convert_satellitesfm_ply_to_eogs.py \
+  --input-ply /path/to/satellitesfm_sparse.ply \
+  --affine-models-json data/affine_models/JAX_004/affine_models.json \
+  --output-ply data/affine_models/JAX_004/points3d.ply \
+  --input-coord auto \
+  --crop-to-scene-bounds
+```
+
+If conversion reports `Output points: 0`, first retry without cropping (`--crop-to-scene-bounds`) to verify coordinate alignment, then tune `--input-coord` and `--bounds-margin`.
+
+You can diagnose coordinate mismatch before conversion:
+```bash
+python scripts/dataset_creation/check_affine_pointcloud_alignment.py \
+  --input-ply /path/to/satellitesfm_sparse.ply \
+  --affine-models-json data/affine_models/JAX_004/affine_models.json
+```
+The checker also reports camera consistency ratio stats across cameras (uv in `[-1,1]` and altitude within bounds), which is useful to detect cases where bbox overlap looks okay but rendering is still background-only.
+
+Important: use the `affine_models.json` generated under `data/affine_models/{SCENE}/`, not a raw metadata file in another folder.
+If both `utm` and `normalized` diagnostics fail (in-bounds ratio near 0), try:
+```bash
+python scripts/dataset_creation/convert_satellitesfm_ply_to_eogs.py \
+  --input-ply /path/to/satellitesfm_sparse.ply \
+  --affine-models-json data/affine_models/JAX_004/affine_models.json \
+  --output-ply data/affine_models/JAX_004/points3d.ply \
+  --input-coord bbox_fit \
+  --bbox-fit-pca-align \
+  --bbox-fit-anisotropic
+```
+
 ## How to reproduce the results
 Run the following command to reproduce the results of Table 1 in the [paper](https://arxiv.org/pdf/2412.13047) (be aware that different initial random seeds in `src/gaussiansplatting/utils/general_utils.py/safe_state` will lead to potentially different results):
 ```bash
@@ -83,3 +115,13 @@ bash train.sh reproduceMain
 
 > [!TIP]
 > When using uv: if `No module named 'torch'` when install: `submodules/diff-gaussian-rasterization`, `--no-build-isolation` (recommended by the latest uv version)
+
+> [!TIP]
+> if training collapses to an almost empty `point_cloud.ply`, try reducing pruning aggressiveness:
+> `python train.py ... --prune_opacity_threshold -20`
+> and/or increasing initialization opacity:
+> `python train.py ... --init_opacity 0.05`
+> and if renders are still pure background, increase initial Gaussian size:
+> `python train.py ... --init_scale_multiplier 5.0`
+> or enforce a minimum initial Gaussian size:
+> `python train.py ... --init_scale_floor 0.01`
